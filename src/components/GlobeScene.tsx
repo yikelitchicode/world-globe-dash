@@ -84,8 +84,8 @@ function getBarHeight(populationBaseline: number) {
 }
 
 function getLivePopulation(country: CountrySummary, now: number) {
-  const minutesElapsed = Math.max(0, (now - new Date(country.populationAsOf).getTime()) / 60000)
-  return country.populationBaseline + minutesElapsed * (country.birthsPerMinute - country.deathsPerMinute)
+  const minutesElapsed = Math.max(0, (now - new Date(country.official.populationAsOf).getTime()) / 60000)
+  return country.official.populationBaseline + minutesElapsed * (country.derived.birthsPerMinute - country.derived.deathsPerMinute)
 }
 
 function compactNumber(value: number) {
@@ -109,13 +109,16 @@ function CountryBar({
   onSelect: (code: string) => void
 }) {
   const focus = useMemo(
-    () => getCountryFocus(country.code) ?? { lat: country.lat, lng: country.lng },
-    [country.code, country.lat, country.lng],
+    () => getCountryFocus(country.code) ?? country.coordinates,
+    [country.code, country.coordinates],
   )
   const normal = useMemo(() => toVector3(focus.lat, focus.lng, 1).normalize(), [focus.lat, focus.lng])
-  const barHeight = useMemo(() => getBarHeight(country.populationBaseline), [country.populationBaseline])
-  const barWidth = useMemo(() => 0.026 + Math.min(0.02, country.populationBaseline / 1_600_000_000 / 24), [country.populationBaseline])
-  const color = useMemo(() => getBarColor(country.density), [country.density])
+  const barHeight = useMemo(() => getBarHeight(country.official.populationBaseline), [country.official.populationBaseline])
+  const barWidth = useMemo(
+    () => 0.026 + Math.min(0.02, country.official.populationBaseline / 1_600_000_000 / 24),
+    [country.official.populationBaseline],
+  )
+  const color = useMemo(() => getBarColor(country.official.density), [country.official.density])
   const quaternion = useMemo(() => new Quaternion().setFromUnitVectors(upAxis, normal), [normal])
   const ringQuaternion = useMemo(() => new Quaternion().setFromUnitVectors(forwardAxis, normal), [normal])
   const barPosition = useMemo(() => normal.clone().multiplyScalar(surfaceRadius + barHeight / 2 + 0.014), [normal, barHeight])
@@ -183,11 +186,11 @@ function MigrationArc({ route }: { route: MigrationRoute }) {
   const mover = useRef<Mesh>(null)
   const progress = useRef(hashSeed(route.id))
   const curve = useMemo(() => {
-    const start = toVector3(route.fromLat, route.fromLng, surfaceRadius + 0.04)
-    const end = toVector3(route.toLat, route.toLng, surfaceRadius + 0.04)
+    const start = toVector3(route.from.lat, route.from.lng, surfaceRadius + 0.04)
+    const end = toVector3(route.to.lat, route.to.lng, surfaceRadius + 0.04)
     const mid = start.clone().add(end).normalize().multiplyScalar(surfaceRadius + 0.36 + route.volume / 170)
     return new CatmullRomCurve3([start, mid, end])
-  }, [route])
+  }, [route.from.lat, route.from.lng, route.to.lat, route.to.lng, route.volume])
   const points = useMemo(() => curve.getPoints(90).map((point) => point.toArray() as [number, number, number]), [curve])
 
   useFrame((_, delta) => {
@@ -274,7 +277,7 @@ function GlobeMesh({
       return
     }
 
-    const focus = getCountryFocus(activeCountry.code) ?? { lat: activeCountry.lat, lng: activeCountry.lng }
+    const focus = getCountryFocus(activeCountry.code) ?? activeCountry.coordinates
     targetQuaternion.current.copy(getNorthUpQuaternion(focus.lat, focus.lng))
   }, [active, countries])
 
@@ -324,7 +327,7 @@ function GlobeMesh({
       <Line points={[[-2.1, 0, 0], [2.1, 0, 0]]} color="#1d4f7a" lineWidth={0.6} transparent opacity={0.5} />
       <Line points={[[0, -2.1, 0], [0, 2.1, 0]]} color="#1d4f7a" lineWidth={0.6} transparent opacity={0.5} />
       {hotspots.map((hotspot) => {
-        const point = latLngToSphere(hotspot.lat, hotspot.lng, 1.5)
+        const point = latLngToSphere(hotspot.location.lat, hotspot.location.lng, 1.5)
         const radius = 0.018 + hotspot.intensity / 1500
         return (
           <mesh key={hotspot.name} position={point}>
@@ -414,9 +417,9 @@ export default function GlobeScene(props: {
             <div className="globe-overlay-kicker">{props.activeCountry.code} / 已選國家</div>
             <div className="globe-overlay-name">{props.activeCountry.name}</div>
             <div className="globe-overlay-row"><span>即時人口</span><strong>{compactNumber(getLivePopulation(props.activeCountry, props.now))}</strong></div>
-            <div className="globe-overlay-row"><span>平均年齡</span><strong>{props.activeCountry.avgAge.toFixed(1)} 歲</strong></div>
-            <div className="globe-overlay-row"><span>人口密度</span><strong>{props.activeCountry.density}/km²</strong></div>
-            <div className="globe-overlay-row"><span>每分鐘淨增</span><strong>{(props.activeCountry.birthsPerMinute - props.activeCountry.deathsPerMinute).toFixed(1)}</strong></div>
+            <div className="globe-overlay-row"><span>平均年齡</span><strong>{props.activeCountry.derived.meanAge.toFixed(1)} 歲</strong></div>
+            <div className="globe-overlay-row"><span>人口密度</span><strong>{props.activeCountry.official.density}/km²</strong></div>
+            <div className="globe-overlay-row"><span>每分鐘淨增</span><strong>{(props.activeCountry.derived.birthsPerMinute - props.activeCountry.derived.deathsPerMinute).toFixed(1)}</strong></div>
           </div>
         </div>
       ) : null}

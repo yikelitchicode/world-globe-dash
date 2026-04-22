@@ -1,6 +1,7 @@
-import type { CountryRecord } from '../types'
+import { createCountryRecord } from '../types'
+import type { CountryRecord, CountryRecordSeed } from '../types'
 
-export const countries: CountryRecord[] = [
+const countrySeeds: CountryRecordSeed[] = [
   {
     code: 'US',
     name: 'United States',
@@ -170,3 +171,5 @@ export const countries: CountryRecord[] = [
     notes: ['Population clusters follow mountain corridors rather than a single broad coastal plain.', 'Colombia is a useful test case for multi-node urban systems rather than one dominant capital alone.'],
   },
 ]
+
+export const countries: CountryRecord[] = countrySeeds.map(createCountryRecord)

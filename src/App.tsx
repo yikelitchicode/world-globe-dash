@@ -26,7 +26,13 @@ function getMinutesSince(timestamp: string, now: number) {
   return Math.max(0, (now - new Date(timestamp).getTime()) / 60000)
 }
 
-function getLivePopulation(populationBaseline: number, birthsPerMinute: number, deathsPerMinute: number, populationAsOf: string, now: number) {
+function getLivePopulation(
+  populationBaseline: number,
+  birthsPerMinute: number,
+  deathsPerMinute: number,
+  populationAsOf: string,
+  now: number,
+) {
   const minutesElapsed = getMinutesSince(populationAsOf, now)
   return populationBaseline + minutesElapsed * (birthsPerMinute - deathsPerMinute)
 }
@@ -65,7 +71,7 @@ function AnimatedValue({
   return <strong>{formatter(animated)}</strong>
 }
 
-function TrendChart({ values }: { values: CountryRecord['urbanizationHistory'] }) {
+function TrendChart({ values }: { values: CountryRecord['history']['urbanization'] }) {
   const points = values.map((point, index) => {
     const x = (index / (values.length - 1)) * 100
     const y = 100 - point.value
@@ -100,8 +106,8 @@ function PyramidChart({
   year: number
   onYearChange: (year: number) => void
 }) {
-  const availableYears = detail.pyramids.map((item) => item.year)
-  const pyramid = detail.pyramids.find((item) => item.year === year) ?? detail.pyramids[0]
+  const availableYears = detail.history.pyramids.map((item) => item.year)
+  const pyramid = detail.history.pyramids.find((item) => item.year === year) ?? detail.history.pyramids[0]
   const maxValue = Math.max(...pyramid.male, ...pyramid.female)
 
   return (
@@ -154,7 +160,7 @@ function DensityMap({ hotspots, activeCode }: { hotspots: DensityHotspot[]; acti
           <path d={worldMap.borderPath} className="heat-borders" />
           {worldMap.activeCountryPath ? <path d={worldMap.activeCountryPath} className="heat-active-country" /> : null}
           {hotspots.map((hotspot) => {
-            const point = worldMap.project(hotspot.lng, hotspot.lat)
+            const point = worldMap.project(hotspot.location.lng, hotspot.location.lat)
             if (!point) {
               return null
             }
@@ -180,18 +186,24 @@ function DensityMap({ hotspots, activeCode }: { hotspots: DensityHotspot[]; acti
 }
 
 function DrawerMetrics({ detail, now }: { detail: CountryRecord; now: number }) {
-  const livePopulation = getLivePopulation(detail.populationBaseline, detail.birthsPerMinute, detail.deathsPerMinute, detail.populationAsOf, now)
-  const birthsToday = getDailyFlow(detail.birthsPerMinute, now)
-  const deathsToday = getDailyFlow(detail.deathsPerMinute, now)
+  const livePopulation = getLivePopulation(
+    detail.official.populationBaseline,
+    detail.derived.birthsPerMinute,
+    detail.derived.deathsPerMinute,
+    detail.official.populationAsOf,
+    now,
+  )
+  const birthsToday = getDailyFlow(detail.derived.birthsPerMinute, now)
+  const deathsToday = getDailyFlow(detail.derived.deathsPerMinute, now)
 
   return (
     <div className="drawer-grid">
       <div><span>即時人口</span><AnimatedValue value={livePopulation} formatter={compactNumber} duration={840} /></div>
-      <div><span>每分鐘淨增</span><AnimatedValue value={detail.birthsPerMinute - detail.deathsPerMinute} formatter={(value) => value.toFixed(1)} duration={640} /></div>
+      <div><span>每分鐘淨增</span><AnimatedValue value={detail.derived.birthsPerMinute - detail.derived.deathsPerMinute} formatter={(value) => value.toFixed(1)} duration={640} /></div>
       <div><span>今日出生</span><AnimatedValue value={birthsToday} formatter={withThousands} duration={900} /></div>
       <div><span>今日死亡</span><AnimatedValue value={deathsToday} formatter={withThousands} duration={900} /></div>
-      <div><span>都市化率</span><AnimatedValue value={detail.urbanization} formatter={(value) => `${value.toFixed(1)}%`} duration={760} /></div>
-      <div><span>人口密度</span><AnimatedValue value={detail.density} formatter={(value) => `${Math.round(value)}/km²`} duration={760} /></div>
+      <div><span>都市化率</span><AnimatedValue value={detail.official.urbanization} formatter={(value) => `${value.toFixed(1)}%`} duration={760} /></div>
+      <div><span>人口密度</span><AnimatedValue value={detail.official.density} formatter={(value) => `${Math.round(value)}/km²`} duration={760} /></div>
     </div>
   )
 }
@@ -283,7 +295,7 @@ export default function App() {
 
         setCountryDetails((current) => ({ ...current, [detail.code]: detail }))
         setLoadedRegions((current) => current.includes(detail.regionKey) ? current : [...current, detail.regionKey])
-        setPyramidYear((current) => detail.pyramids.some((pyramid) => pyramid.year === current) ? current : detail.pyramids[0].year)
+        setPyramidYear((current) => detail.history.pyramids.some((pyramid) => pyramid.year === current) ? current : detail.history.pyramids[0].year)
         setLoadingCode((current) => current === activeCode ? null : current)
       } catch {
         if (!cancelled) {
@@ -321,9 +333,15 @@ export default function App() {
   }, [])
 
   const globalPulseCards = useMemo(() => {
-    const livePopulation = getLivePopulation(globalBaseline.population, globalBaseline.birthsPerMinute, globalBaseline.deathsPerMinute, globalBaseline.populationAsOf, now)
-    const birthsToday = getDailyFlow(globalBaseline.birthsPerMinute, now)
-    const deathsToday = getDailyFlow(globalBaseline.deathsPerMinute, now)
+    const livePopulation = getLivePopulation(
+      globalBaseline.official.population,
+      globalBaseline.derived.birthsPerMinute,
+      globalBaseline.derived.deathsPerMinute,
+      globalBaseline.populationAsOf,
+      now,
+    )
+    const birthsToday = getDailyFlow(globalBaseline.derived.birthsPerMinute, now)
+    const deathsToday = getDailyFlow(globalBaseline.derived.deathsPerMinute, now)
     const netToday = birthsToday - deathsToday
 
     return [
@@ -359,7 +377,7 @@ export default function App() {
         <div>
           <div className="eyebrow">world / 全球人口情報系統</div>
           <h1>把這個專案拉到真正能承接全球人口產品的規格。</h1>
-          <p>主視覺採用 WebGL 3D 地球，資料層拆成可快取、可分片、可增量擴展的區域 shards，前端同時承載即時人口估算、歷史金字塔、都市化率、密度熱力與趣味指標。</p>
+          <p>主視覺採用 WebGL 3D 地球，資料層拆成可快取、可分片、可增量擴展的區域 shards，前端同時承載即時人口估算、歷史金字塔、都市化率、密度熱力與可選擴充資料。</p>
         </div>
         <div className="hero-stats">
           <div><span>渲染器</span><strong>React Three Fiber</strong></div>
@@ -461,28 +479,20 @@ export default function App() {
                     <div className="topic-title">都市化率</div>
                     <p>結合歷史變化與前瞻估計，用來判斷哪裡應加強密度層與行為型資料覆蓋。</p>
                   </div>
-                  <div className="headline-metric">{activeDetail.urbanizationHistory[activeDetail.urbanizationHistory.length - 1]?.value}%</div>
-                </div>
-                <TrendChart values={activeDetail.urbanizationHistory} />
+                    <div className="headline-metric">{activeDetail.history.urbanization[activeDetail.history.urbanization.length - 1]?.value}%</div>
+                  </div>
+                <TrendChart values={activeDetail.history.urbanization} />
               </div>
               <div className="globe-detail-card fun-facts">
-                <div className="topic-title">趣味資料集</div>
+                <div className="topic-title">擴充資料與註記</div>
                 <div className="fact-grid">
-                  <div><span>社群媒體滲透率</span><strong>{activeDetail.socialPenetration}%</strong></div>
-                  <div><span>右撇子比例</span><strong>{activeDetail.rightHandedShare}%</strong></div>
-                  <div><span>平均睡眠</span><strong>{activeDetail.sleepHours} 小時</strong></div>
+                  <div><span>社群媒體滲透率</span><strong>{activeDetail.enrichment?.socialMediaPenetration != null ? `${activeDetail.enrichment.socialMediaPenetration}%` : '未接入'}</strong></div>
+                  <div><span>平均年齡</span><strong>{activeDetail.derived.meanAge.toFixed(1)} 歲</strong></div>
+                  <div><span>內容層</span><strong>editorial</strong></div>
                   <div><span>所屬分片</span><strong>{getRegionKeyLabel(activeDetail.regionKey)}</strong></div>
                 </div>
-                <div className="surname-list">
-                  {activeDetail.surnames.map((surname) => (
-                    <div key={surname.name}>
-                      <span>{surname.name}</span>
-                      <strong>{surname.share}%</strong>
-                    </div>
-                  ))}
-                </div>
                 <div className="note-list">
-                  {activeDetail.notes.map((note) => <p key={note}>{note}</p>)}
+                  {activeDetail.editorial.notes.map((note) => <p key={note}>{note}</p>)}
                 </div>
               </div>
             </div>
@@ -492,7 +502,7 @@ export default function App() {
         <motion.aside className="drawer panel" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.24, ease: 'easeOut' }}>
           <div className="section-kicker">國家側欄</div>
           <h2>{activeSummary.name}</h2>
-          <div className="meta-row">{activeSummary.region} · 基線人口 {compactNumber(activeSummary.populationBaseline)} · {activeSummary.spotlight}</div>
+          <div className="meta-row">{activeSummary.region} · 基線人口 {compactNumber(activeSummary.official.populationBaseline)} · {activeSummary.editorial.spotlight}</div>
           {loadingCode === activeCode && !activeDetail ? <div className="loading-chip">正在載入 {getRegionKeyLabel(activeSummary.regionKey)} 分片...</div> : null}
           {activeDetail ? <DrawerMetrics detail={activeDetail} now={now} /> : null}
           {activeDetail ? <PyramidChart detail={activeDetail} year={pyramidYear} onYearChange={setPyramidYear} /> : null}

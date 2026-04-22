@@ -1,6 +1,7 @@
-import type { CountryRecord } from '../types'
+import { createCountryRecord } from '../types'
+import type { CountryRecord, CountryRecordSeed } from '../types'
 
-export const countries: CountryRecord[] = [
+const countrySeeds: CountryRecordSeed[] = [
   {
     code: 'NG',
     name: 'Nigeria',
@@ -170,3 +171,5 @@ export const countries: CountryRecord[] = [
     notes: ['Country averages should not hide the Casablanca-Rabat concentration along the Atlantic corridor.', 'If city overlays are added later, coastal and inland datasets should be sharded separately.'],
   },
 ]
+
+export const countries: CountryRecord[] = countrySeeds.map(createCountryRecord)

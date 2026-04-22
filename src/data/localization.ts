@@ -116,7 +116,10 @@ export function localizeCountrySummary(summary: CountrySummary): CountrySummary 
     ...summary,
     name: countryNames[summary.code] ?? summary.name,
     region: regionNames[summary.region] ?? summary.region,
-    spotlight: spotlights[summary.code] ?? summary.spotlight,
+    editorial: {
+      ...summary.editorial,
+      spotlight: spotlights[summary.code] ?? summary.editorial.spotlight,
+    },
   }
 }
 
@@ -125,8 +128,11 @@ export function localizeCountryDetail(detail: CountryRecord): CountryRecord {
     ...detail,
     name: countryNames[detail.code] ?? detail.name,
     region: regionNames[detail.region] ?? detail.region,
-    spotlight: spotlights[detail.code] ?? detail.spotlight,
-    notes: notesByCountry[detail.code] ?? detail.notes,
+    editorial: {
+      ...detail.editorial,
+      spotlight: spotlights[detail.code] ?? detail.editorial.spotlight,
+      notes: notesByCountry[detail.code] ?? detail.editorial.notes,
+    },
   }
 }
 
